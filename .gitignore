@@ -1,0 +1,7 @@
+node_modules
+dist
+android
+server/.env
+.env
+*.log
+
