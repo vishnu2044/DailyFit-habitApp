@@ -8,6 +8,18 @@ const PORT = Number(process.env.PORT) || 3001;
 app.use(cors());
 app.use(express.json());
 
+let dbInitPromise = null;
+app.use(async (_req, _res, next) => {
+  if (!dbInitPromise) {
+    dbInitPromise = initDatabase().catch((err) => {
+      dbInitPromise = null;
+      throw err;
+    });
+  }
+  await dbInitPromise;
+  next();
+});
+
 // Health check
 app.get('/api/health', async (_req, res) => {
   try {
@@ -466,14 +478,18 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Internal server error' });
 });
 
-initDatabase()
-  .then(() => {
-    app.listen(PORT, () => {
-      console.log(`DailyFit API listening on http://localhost:${PORT} (Neon PostgreSQL connected)`);
+if (!process.env.VERCEL) {
+  initDatabase()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`DailyFit API listening on http://localhost:${PORT} (Neon PostgreSQL connected)`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to initialize Neon PostgreSQL database:', err);
+      process.exit(1);
     });
-  })
-  .catch((err) => {
-    console.error('Failed to initialize Neon PostgreSQL database:', err);
-    process.exit(1);
-  });
+}
+
+export default app;
 
