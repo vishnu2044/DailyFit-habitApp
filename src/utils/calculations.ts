@@ -7,6 +7,84 @@ import type {
   WorkoutSession
 } from '../types/models.ts';
 
+export interface SplitDayPlan {
+  dayNumber: 1 | 2 | 3;
+  title: string;
+  subtitle: string;
+  durationMinutes: number;
+  exercises: Array<{ exercise_name: string; sets: number; reps: number }>;
+}
+
+export const WORKOUT_SPLIT_DAYS: SplitDayPlan[] = [
+  {
+    dayNumber: 1,
+    title: 'Day 1 – Upper Body (Shoulder, Chest, Triceps)',
+    subtitle: '2 exercises each: Shoulder, Chest, Triceps',
+    durationMinutes: 50,
+    exercises: [
+      { exercise_name: 'Dumbbell Shoulder Press', sets: 3, reps: 10 },
+      { exercise_name: 'Lateral Raises', sets: 3, reps: 12 },
+      { exercise_name: 'Chest Press / Push-ups', sets: 3, reps: 10 },
+      { exercise_name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
+      { exercise_name: 'Tricep Dips', sets: 3, reps: 12 },
+      { exercise_name: 'Overhead Tricep Extension', sets: 3, reps: 12 }
+    ]
+  },
+  {
+    dayNumber: 2,
+    title: 'Day 2 – Leg Day (4 Workouts)',
+    subtitle: 'Squats, Lunges/RDL, Leg Press, Calf Raises',
+    durationMinutes: 45,
+    exercises: [
+      { exercise_name: 'Squats', sets: 4, reps: 10 },
+      { exercise_name: 'Lunges / Romanian Deadlift', sets: 3, reps: 10 },
+      { exercise_name: 'Leg Press / Step-ups', sets: 3, reps: 12 },
+      { exercise_name: 'Standing Calf Raises', sets: 3, reps: 15 }
+    ]
+  },
+  {
+    dayNumber: 3,
+    title: 'Day 3 – Upper Body (Back & Biceps)',
+    subtitle: '3 exercises each: Back & Biceps',
+    durationMinutes: 50,
+    exercises: [
+      { exercise_name: 'Pull-ups / Lat Pulldown', sets: 3, reps: 10 },
+      { exercise_name: 'Single-Arm Dumbbell Row', sets: 3, reps: 10 },
+      { exercise_name: 'Seated / Bent-Over Row', sets: 3, reps: 12 },
+      { exercise_name: 'Dumbbell Bicep Curls', sets: 3, reps: 12 },
+      { exercise_name: 'Hammer Curls', sets: 3, reps: 12 },
+      { exercise_name: 'Concentration / Preacher Curls', sets: 3, reps: 12 }
+    ]
+  }
+];
+
+export function isRotatingWorkoutHabit(habit: Habit): boolean {
+  return habit.schedule_type === 'rotating_split' || habit.name.startsWith('Daily Workout Split');
+}
+
+export function getSplitDayForDate(
+  habitId: number | null,
+  habitLogs: HabitLog[],
+  workouts: WorkoutSession[],
+  dateStr: string
+): SplitDayPlan {
+  const completedDates = new Set<string>();
+  if (habitId != null) {
+    for (const l of habitLogs) {
+      if (l.habit_id === habitId && l.status === 'completed' && l.log_date < dateStr) {
+        completedDates.add(l.log_date);
+      }
+    }
+  }
+  for (const w of workouts) {
+    if (!w.is_template && !w.is_rest_day && w.session_date < dateStr) {
+      completedDates.add(w.session_date);
+    }
+  }
+  const idx = completedDates.size % WORKOUT_SPLIT_DAYS.length;
+  return WORKOUT_SPLIT_DAYS[idx];
+}
+
 const KG_TO_LB = 2.20462262;
 
 /**
@@ -23,7 +101,7 @@ export function dayBitForIsoDate(dateStr: string): number {
 export function isHabitScheduledOn(habit: Habit, dateStr: string): boolean {
   if (!habit.is_active || habit.is_archived) return false;
   const sched = habit.schedule_type ?? 'fixed';
-  if (sched === 'unscheduled' || sched === 'weekly_frequency' || sched === 'daily_quantity') {
+  if (sched === 'unscheduled' || sched === 'weekly_frequency' || sched === 'daily_quantity' || sched === 'rotating_split') {
     return true;
   }
   return (habit.repeat_days_mask & dayBitForIsoDate(dateStr)) !== 0;

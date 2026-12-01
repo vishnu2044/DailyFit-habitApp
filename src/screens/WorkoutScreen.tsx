@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Check, Dumbbell, Flame, Moon, Play, Plus, Trash2 } from 'lucide-react';
-import type { ExerciseEntry, SleepLog, TimeFormatPref, WorkoutSession, WorkoutType } from '../types/models';
+import type { ExerciseEntry, Habit, HabitLog, SleepLog, TimeFormatPref, WorkoutSession, WorkoutType } from '../types/models';
 import {
   addDaysToIso,
   calculateExerciseStreak,
   calculateSleepDurationMinutes,
   formatDurationMinutes,
   formatMinutesOfDay,
+  getSplitDayForDate,
+  isRotatingWorkoutHabit,
   minutesToTimeInput,
   timeInputToMinutes,
   todayIsoDate
@@ -18,6 +20,8 @@ interface Props {
   selectedDate: string;
   timeFormat: TimeFormatPref;
   workouts: WorkoutSession[];
+  habits: Habit[];
+  allHabitLogs: HabitLog[];
   sleepLogs: SleepLog[];
   onSaveWorkout: (w: {
     session_date: string;
@@ -30,6 +34,7 @@ interface Props {
     perceived_effort: number | null;
     exercises: ExerciseEntry[];
   }) => Promise<void>;
+  onCompleteSplitForDate: () => Promise<void>;
   onDeleteWorkout: (id: number) => Promise<void>;
   onAddSleep: (s: Omit<SleepLog, 'id'>) => Promise<void>;
   onDeleteSleep: (id: number) => Promise<void>;
@@ -39,8 +44,11 @@ export function WorkoutScreen({
   selectedDate,
   timeFormat,
   workouts,
+  habits,
+  allHabitLogs,
   sleepLogs,
   onSaveWorkout,
+  onCompleteSplitForDate,
   onDeleteWorkout,
   onAddSleep,
   onDeleteSleep
@@ -56,6 +64,10 @@ export function WorkoutScreen({
   const weekDays = Array.from({ length: 7 }, (_, i) => addDaysToIso(today, i - 6));
   const isRestToday = history.some((w) => w.session_date === selectedDate && w.is_rest_day);
   const sessionsThisWeek = history.filter((w) => !w.is_rest_day && w.session_date >= weekDays[0]).length;
+
+  const rotatingHabit = habits.find((h) => isRotatingWorkoutHabit(h) && h.is_active && !h.is_archived);
+  const scheduledSplit = getSplitDayForDate(rotatingHabit?.id ?? null, allHabitLogs, history, selectedDate);
+  const splitDoneOnSelected = history.some((w) => !w.is_rest_day && w.session_date === selectedDate);
 
   return (
     <div className="page">
@@ -78,7 +90,7 @@ export function WorkoutScreen({
       {subTab === 'workout' ? (
         <>
           {/* Weekly Streak Card */}
-          <div className="card">
+          <div className="card card-emerald">
             <div className="space-between">
               <span className="pill pill-mint">
                 <Flame size={12} style={{ verticalAlign: 'middle' }} /> Streak: {streak}d
@@ -138,8 +150,35 @@ export function WorkoutScreen({
             </div>
           </div>
 
-          <button className="btn btn-primary" style={{ width: '100%', padding: '13px' }} onClick={() => setAddWorkoutOpen(true)}>
-            <Play size={16} /> Log Workout Session
+          {/* Scheduled Split Card for selectedDate */}
+          <div className="card card-violet">
+            <div className="space-between">
+              <div>
+                <span className="muted" style={{ fontSize: 11, fontWeight: 700 }}>
+                  SCHEDULED SPLIT ({selectedDate})
+                </span>
+                <h2>{scheduledSplit.title}</h2>
+                <p className="muted">{scheduledSplit.subtitle} • {scheduledSplit.durationMinutes} min</p>
+              </div>
+              {splitDoneOnSelected && <span className="pill pill-completed">Done</span>}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {scheduledSplit.exercises.map((ex, idx) => (
+                <div className="soft-tile space-between" key={idx}>
+                  <span style={{ fontSize: 13, fontWeight: 600 }}>{idx + 1}. {ex.exercise_name}</span>
+                  <span className="pill pill-mint">{ex.sets} × {ex.reps}</span>
+                </div>
+              ))}
+            </div>
+            {!splitDoneOnSelected && !isRestToday && (
+              <button className="btn btn-primary" onClick={onCompleteSplitForDate}>
+                <Check size={16} /> Complete Day {scheduledSplit.dayNumber} Workout
+              </button>
+            )}
+          </div>
+
+          <button className="btn btn-tonal" style={{ width: '100%', padding: '13px' }} onClick={() => setAddWorkoutOpen(true)}>
+            <Play size={16} /> Log Custom Workout Session
           </button>
 
           {/* Templates 2x2 grid */}

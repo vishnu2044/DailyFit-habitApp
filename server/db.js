@@ -164,5 +164,68 @@ export async function initDatabase() {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+
+  // Seed 3-day workout split templates if no templates exist yet
+  const tplCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM workout_sessions WHERE is_template = TRUE');
+  if (tplCount.rows[0].cnt === 0) {
+    const splitTemplates = [
+      {
+        title: 'Day 1 – Upper Body (Shoulder, Chest, Triceps)',
+        workout_type: 'Strength',
+        duration_minutes: 50,
+        notes: '2 exercises each for Shoulder, Chest, and Triceps',
+        exercises: [
+          { name: 'Dumbbell Shoulder Press', sets: 3, reps: 10 },
+          { name: 'Lateral Raises', sets: 3, reps: 12 },
+          { name: 'Chest Press / Push-ups', sets: 3, reps: 10 },
+          { name: 'Incline Dumbbell Press', sets: 3, reps: 10 },
+          { name: 'Tricep Dips', sets: 3, reps: 12 },
+          { name: 'Overhead Tricep Extension', sets: 3, reps: 12 }
+        ]
+      },
+      {
+        title: 'Day 2 – Leg Day (4 Workouts)',
+        workout_type: 'Strength',
+        duration_minutes: 45,
+        notes: '4 lower-body exercises',
+        exercises: [
+          { name: 'Squats', sets: 4, reps: 10 },
+          { name: 'Lunges / Romanian Deadlift', sets: 3, reps: 10 },
+          { name: 'Leg Press / Step-ups', sets: 3, reps: 12 },
+          { name: 'Standing Calf Raises', sets: 3, reps: 15 }
+        ]
+      },
+      {
+        title: 'Day 3 – Upper Body (Back & Biceps)',
+        workout_type: 'Strength',
+        duration_minutes: 50,
+        notes: '3 exercises each for Back and Biceps',
+        exercises: [
+          { name: 'Pull-ups / Lat Pulldown', sets: 3, reps: 10 },
+          { name: 'Single-Arm Dumbbell Row', sets: 3, reps: 10 },
+          { name: 'Seated / Bent-Over Row', sets: 3, reps: 12 },
+          { name: 'Dumbbell Bicep Curls', sets: 3, reps: 12 },
+          { name: 'Hammer Curls', sets: 3, reps: 12 },
+          { name: 'Concentration / Preacher Curls', sets: 3, reps: 12 }
+        ]
+      }
+    ];
+
+    for (const tpl of splitTemplates) {
+      const sRes = await pool.query(
+        `INSERT INTO workout_sessions (session_date, workout_type, title, duration_minutes, is_rest_day, is_template, notes)
+         VALUES (CURRENT_DATE, $1, $2, $3, FALSE, TRUE, $4) RETURNING id`,
+        [tpl.workout_type, tpl.title, tpl.duration_minutes, tpl.notes]
+      );
+      const sessionId = sRes.rows[0].id;
+      for (const ex of tpl.exercises) {
+        await pool.query(
+          `INSERT INTO exercise_entries (workout_session_id, exercise_name, sets, reps)
+           VALUES ($1, $2, $3, $4)`,
+          [sessionId, ex.name, ex.sets, ex.reps]
+        );
+      }
+    }
+  }
 }
 

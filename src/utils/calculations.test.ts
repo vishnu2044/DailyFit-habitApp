@@ -10,6 +10,7 @@ import {
   dayBitForIsoDate,
   displayToKg,
   formatTimeDelta,
+  getSplitDayForDate,
   getWeeklyFrequencyProgress,
   kgToDisplay
 } from './calculations.ts';
@@ -129,5 +130,30 @@ test('unscheduled and weekly_frequency habits never become Missed', () => {
   ];
   assert.deepEqual(getWeeklyFrequencyProgress(weeklyHabit, logs, week), { done: 2, target: 4 });
   assert.equal(calculateWeeklyCompletionPct([weeklyHabit], logs, week), 50);
+});
+
+test('getSplitDayForDate rotates Day 1 -> Day 2 -> Day 3 -> Day 1', () => {
+  const logs: HabitLog[] = [];
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-01').dayNumber, 1);
+
+  logs.push({
+    id: 1, habit_id: 1, log_date: '2026-12-01', status: 'completed',
+    actual_time_minutes: 480, numeric_value: null, note: '', skip_reason: null
+  });
+  // Today still shows Day 1, tomorrow rotates to Day 2
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-01').dayNumber, 1);
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-02').dayNumber, 2);
+
+  logs.push({
+    id: 2, habit_id: 1, log_date: '2026-12-02', status: 'completed',
+    actual_time_minutes: 480, numeric_value: null, note: '', skip_reason: null
+  });
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-03').dayNumber, 3);
+
+  logs.push({
+    id: 3, habit_id: 1, log_date: '2026-12-03', status: 'completed',
+    actual_time_minutes: 480, numeric_value: null, note: '', skip_reason: null
+  });
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-04').dayNumber, 1);
 });
 

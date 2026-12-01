@@ -273,7 +273,7 @@ export function SettingsScreen({
         {(
           [
             ['wakeEnabled', 'Daily Morning Habit Reminder', '07:00 AM'],
-            ['waterEnabled', 'Water Intake Nudges', 'Periodic hydration check'],
+            ['waterEnabled', 'Water Intake Nudges', '9:00 AM, 11:30 AM, 2:00 PM, 4:30 PM, 7:00 PM, 9:00 PM'],
             ['mealEnabled', 'Meal Check-in', '01:00 PM'],
             ['workoutEnabled', 'Workout Routine', '08:00 AM'],
             ['sleepEnabled', 'Evening Sleep Wind-down', '11:30 PM']
@@ -308,7 +308,7 @@ export function SettingsScreen({
         </div>
         {statusMsg && <p className="muted">{statusMsg}</p>}
 
-        <div className="soft-tile" style={{ background: 'var(--danger-soft)', border: '1px solid #f5c6c6' }}>
+        <div className="soft-tile" style={{ background: 'var(--danger-soft)', border: '1px solid #5c2626' }}>
           <strong style={{ color: 'var(--danger)', fontSize: 14 }}>Danger Zone</strong>
           <p className="muted" style={{ marginTop: 4, marginBottom: 8 }}>
             Permanently erase all habits, meals, workouts, steps, and weight logs from Neon PostgreSQL.

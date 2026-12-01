@@ -26,7 +26,7 @@ export function RingProgress({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="#e4ece9"
+          stroke="#1b3040"
           strokeWidth={stroke}
         />
         <circle
@@ -34,7 +34,7 @@ export function RingProgress({
           cy={size / 2}
           r={r}
           fill="none"
-          stroke="#0d6e5b"
+          stroke="#10b981"
           strokeWidth={stroke}
           strokeDasharray={circ}
           strokeDashoffset={offset}

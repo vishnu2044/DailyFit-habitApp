@@ -1,19 +1,23 @@
 import { useState } from 'react';
-import { Archive, CalendarDays, Check, Copy, Edit2, Flame, LayoutList, Pause, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Archive, Bell, CalendarDays, Check, Copy, Edit2, Flame, LayoutList, Pause, Play, Plus, Sparkles, Trash2 } from 'lucide-react';
 import type {
   Habit,
   HabitCategory,
   HabitLog,
   HabitScheduleType,
   HabitTrackingType,
-  TimeFormatPref
+  TimeFormatPref,
+  WorkoutSession
 } from '../types/models';
 import {
   addDaysToIso,
   calculateHabitStreak,
   calculateWeeklyCompletionPct,
   formatMinutesOfDay,
+  getSplitDayForDate,
   getWeeklyFrequencyProgress,
+  isHabitScheduledOn,
+  isRotatingWorkoutHabit,
   minutesToTimeInput,
   timeInputToMinutes,
   todayIsoDate
@@ -35,12 +39,14 @@ const SCHEDULE_LABELS: Record<HabitScheduleType, string> = {
   fixed: 'Fixed schedule',
   weekly_frequency: 'Weekly frequency',
   daily_quantity: 'Daily quantity',
-  unscheduled: 'Unscheduled'
+  unscheduled: 'Unscheduled',
+  rotating_split: 'Day-by-day split'
 };
 
 interface Props {
   habits: Habit[];
   allLogs: HabitLog[];
+  workouts: WorkoutSession[];
   timeFormat: TimeFormatPref;
   onCreateHabit: (h: Omit<Habit, 'id'>) => Promise<void>;
   onUpdateHabit: (id: number, h: Partial<Habit>) => Promise<void>;
@@ -50,23 +56,26 @@ interface Props {
 export function HabitsScreen({
   habits,
   allLogs,
+  workouts,
   timeFormat,
   onCreateHabit,
   onUpdateHabit,
   onDeleteHabit
 }: Props) {
   const [viewMode, setViewMode] = useState<'list' | 'calendar'>('list');
-  const [filter, setFilter] = useState<'all' | 'active' | 'paused' | 'archived'>('all');
+  const [filter, setFilter] = useState<'today' | 'all' | 'active' | 'paused' | 'archived'>('today');
   const [editing, setEditing] = useState<Habit | null>(null);
   const [creating, setCreating] = useState(false);
   const [templatesOpen, setTemplatesOpen] = useState(false);
 
   const today = todayIsoDate();
+  const tomorrow = addDaysToIso(today, 1);
   const weekDays = Array.from({ length: 7 }, (_, i) => addDaysToIso(today, i - 6));
   const calendarDays = Array.from({ length: 28 }, (_, i) => addDaysToIso(today, i - 27));
   const weeklyPct = calculateWeeklyCompletionPct(habits, allLogs, weekDays);
 
   const filtered = habits.filter((h) => {
+    if (filter === 'today') return isHabitScheduledOn(h, today);
     if (filter === 'archived') return h.is_archived;
     if (filter === 'paused') return !h.is_archived && !h.is_active;
     if (filter === 'active') return !h.is_archived && h.is_active;
@@ -89,16 +98,18 @@ export function HabitsScreen({
   return (
     <div className="page">
       {/* Weekly Habit Streak & Completion % */}
-      <div className="card">
+      <div className="card card-amber">
         <div className="space-between">
           <div className="row">
-            <Flame size={20} color="#e67e22" />
+            <div className="icon-box icon-amber">
+              <Flame size={20} />
+            </div>
             <div>
               <h2>Habit Consistency</h2>
-              <p className="muted">Weekly completion: <strong>{weeklyPct}%</strong></p>
+              <p className="muted">Weekly completion: <strong style={{ color: 'var(--amber)' }}>{weeklyPct}%</strong></p>
             </div>
           </div>
-          <span className="pill pill-mint">Best: {bestStreak}d</span>
+          <span className="pill pill-amber">Best: {bestStreak}d</span>
         </div>
         <div className="space-between">
           {weekDays.map((d) => {
@@ -143,11 +154,11 @@ export function HabitsScreen({
                 completedCount === 0
                   ? 'var(--surface-soft)'
                   : completedCount === 1
-                    ? '#bfe9dc'
+                    ? '#134e3e'
                     : completedCount === 2
-                      ? '#68c3a8'
+                      ? '#0d8a66'
                       : 'var(--primary)';
-              const fg = completedCount >= 3 ? '#ffffff' : 'var(--text)';
+              const fg = completedCount >= 1 ? '#ffffff' : 'var(--text-muted)';
               return (
                 <div
                   key={d}
@@ -172,6 +183,9 @@ export function HabitsScreen({
         <>
           {/* Filter Pills */}
           <div className="row-scroll">
+            <button className={`chip ${filter === 'today' ? 'active' : ''}`} onClick={() => setFilter('today')}>
+              Today ({habits.filter((h) => isHabitScheduledOn(h, today)).length})
+            </button>
             <button className={`chip ${filter === 'all' ? 'active' : ''}`} onClick={() => setFilter('all')}>
               All ({habits.filter((h) => !h.is_archived).length})
             </button>
@@ -191,7 +205,9 @@ export function HabitsScreen({
               <p className="muted">
                 {filter === 'archived'
                   ? 'No archived habits.'
-                  : 'No habits in this view. Add a custom habit or pick a ready-made routine template.'}
+                  : filter === 'today'
+                    ? 'No habits scheduled for today. Tap "Routine Templates" or "Create Habit".'
+                    : 'No habits in this view. Add a custom habit or pick a ready-made routine template.'}
               </p>
             </div>
           ) : (
@@ -204,21 +220,40 @@ export function HabitsScreen({
               const weeklyProg = sched === 'weekly_frequency'
                 ? getWeeklyFrequencyProgress(h, allLogs, weekDays)
                 : null;
+              const isSplit = isRotatingWorkoutHabit(h);
+              const todaySplit = isSplit ? getSplitDayForDate(h.id, allLogs, workouts, today) : null;
+              const tomorrowSplit = isSplit ? getSplitDayForDate(h.id, allLogs, workouts, tomorrow) : null;
+              const reminderLabel = h.reminder_enabled && h.reminder_time_minutes != null
+                ? ` • 🔔 ${formatMinutesOfDay(h.reminder_time_minutes, timeFormat)}`
+                : '';
+
               return (
                 <div className="card" key={h.id}>
                   <div className="space-between">
                     <div>
-                      <strong style={{ fontSize: 15 }}>{h.name}</strong>
+                      <strong style={{ fontSize: 15 }}>
+                        {todaySplit ? todaySplit.title : h.name}
+                      </strong>
                       <p className="muted">
                         🔥 {streak}d streak • {h.category} • {planned}
                         {weeklyProg ? ` • ${weeklyProg.done}/${weeklyProg.target} this wk` : ''}
+                        {reminderLabel}
                       </p>
                     </div>
                     <span className={`pill ${h.is_active ? 'pill-completed' : 'pill-skipped'}`}>
                       {h.is_active ? 'Active' : 'Paused'}
                     </span>
                   </div>
-                  {h.description && <p className="muted">{h.description}</p>}
+                  {todaySplit && tomorrowSplit ? (
+                    <div className="mint-tile" style={{ fontSize: 12 }}>
+                      <div><strong>Today:</strong> {todaySplit.subtitle}</div>
+                      <div className="muted" style={{ fontSize: 11.5, marginTop: 2 }}>
+                        <strong>Tomorrow:</strong> {tomorrowSplit.title}
+                      </div>
+                    </div>
+                  ) : (
+                    h.description && <p className="muted">{h.description}</p>
+                  )}
                   <div className="row">
                     <button
                       className="btn btn-outline btn-sm"
@@ -279,36 +314,16 @@ export function HabitsScreen({
       </div>
 
       {templatesOpen && (
-        <div className="modal-backdrop">
-          <div className="modal">
-            <h2>Ready-Made Routines</h2>
-            <p className="muted">Add a complete routine pack in one tap:</p>
-            {ROUTINE_TEMPLATE_PACKS.map((pack) => (
-              <div className="soft-tile" key={pack.id}>
-                <div className="space-between">
-                  <div>
-                    <strong>{pack.name}</strong>
-                    <p className="muted" style={{ fontSize: 12 }}>
-                      {pack.description} ({pack.habits.length} habits)
-                    </p>
-                  </div>
-                  <button
-                    className="btn btn-primary btn-sm"
-                    onClick={async () => {
-                      for (const h of pack.habits) {
-                        await onCreateHabit(h);
-                      }
-                      setTemplatesOpen(false);
-                    }}
-                  >
-                    Add
-                  </button>
-                </div>
-              </div>
-            ))}
-            <button className="btn btn-outline" onClick={() => setTemplatesOpen(false)}>Close</button>
-          </div>
-        </div>
+        <RoutineTemplatesModal
+          timeFormat={timeFormat}
+          onClose={() => setTemplatesOpen(false)}
+          onAddSelected={async (selectedHabits) => {
+            for (const h of selectedHabits) {
+              await onCreateHabit(h);
+            }
+            setTemplatesOpen(false);
+          }}
+        />
       )}
 
       {(creating || editing) && (
@@ -353,6 +368,9 @@ function HabitEditorModal({
   );
   const [repeatMask, setRepeatMask] = useState(initial?.repeat_days_mask ?? 127);
   const [reminderEnabled, setReminderEnabled] = useState(initial?.reminder_enabled ?? false);
+  const [reminderTimeStr, setReminderTimeStr] = useState(
+    minutesToTimeInput(initial?.reminder_time_minutes ?? initial?.planned_time_minutes ?? 8 * 60)
+  );
 
   return (
     <div className="modal-backdrop">
@@ -471,12 +489,18 @@ function HabitEditorModal({
         )}
 
         <label className="space-between">
-          <span>Reminder enabled</span>
+          <span className="row"><Bell size={15} color="var(--primary)" /> Phone notification reminder</span>
           <label className="switch">
             <input type="checkbox" checked={reminderEnabled} onChange={(e) => setReminderEnabled(e.target.checked)} />
             <span className="slider" />
           </label>
         </label>
+        {reminderEnabled && (
+          <div className="field">
+            <label className="field-label">Notification Time (daily on phone)</label>
+            <input className="input" type="time" value={reminderTimeStr} onChange={(e) => setReminderTimeStr(e.target.value)} />
+          </div>
+        )}
 
         <div className="space-between">
           <button className="btn btn-outline" onClick={onClose}>Cancel</button>
@@ -496,7 +520,7 @@ function HabitEditorModal({
                 schedule_type: scheduleType,
                 weekly_target_days: Math.max(1, Math.min(7, Number(weeklyTargetDays) || 4)),
                 reminder_enabled: reminderEnabled,
-                reminder_time_minutes: hasPlannedTime ? timeInputToMinutes(plannedTimeStr) : 9 * 60,
+                reminder_time_minutes: reminderEnabled ? timeInputToMinutes(reminderTimeStr) : null,
                 is_active: initial?.is_active ?? true,
                 is_archived: initial?.is_archived ?? false
               })
@@ -505,6 +529,76 @@ function HabitEditorModal({
             Save
           </button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function RoutineTemplatesModal({
+  timeFormat,
+  onClose,
+  onAddSelected
+}: {
+  timeFormat: TimeFormatPref;
+  onClose: () => void;
+  onAddSelected: (habits: Array<Omit<Habit, 'id'>>) => Promise<void>;
+}) {
+  const [selectedMap, setSelectedMap] = useState<Record<string, boolean>>(() => {
+    const init: Record<string, boolean> = {};
+    for (const pack of ROUTINE_TEMPLATE_PACKS) {
+      pack.habits.forEach((_, idx) => {
+        init[`${pack.id}:${idx}`] = true;
+      });
+    }
+    return init;
+  });
+
+  return (
+    <div className="modal-backdrop">
+      <div className="modal">
+        <h2>Ready-Made Routines</h2>
+        <p className="muted">Check only the tasks you want to add:</p>
+        {ROUTINE_TEMPLATE_PACKS.map((pack) => {
+          const picked = pack.habits.filter((_, idx) => selectedMap[`${pack.id}:${idx}`]);
+          return (
+            <div className="soft-tile" key={pack.id} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div className="space-between">
+                <div>
+                  <strong>{pack.name}</strong>
+                  <p className="muted" style={{ fontSize: 12 }}>{pack.description}</p>
+                </div>
+                <button
+                  className="btn btn-primary btn-sm"
+                  disabled={picked.length === 0}
+                  onClick={() => onAddSelected(picked)}
+                >
+                  Add ({picked.length})
+                </button>
+              </div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, borderTop: '1px solid var(--border)', paddingTop: 8 }}>
+                {pack.habits.map((h, idx) => {
+                  const key = `${pack.id}:${idx}`;
+                  const checked = Boolean(selectedMap[key]);
+                  return (
+                    <label key={key} className="row" style={{ cursor: 'pointer', fontSize: 12.5 }}>
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={(e) => setSelectedMap((prev) => ({ ...prev, [key]: e.target.checked }))}
+                      />
+                      <span style={{ flex: 1 }}>
+                        <strong>{h.name}</strong>
+                        {h.target_value ? ` (${h.target_value} ${h.target_unit})` : ''}
+                        {h.planned_time_minutes != null ? ` • ${formatMinutesOfDay(h.planned_time_minutes, timeFormat)}` : ''}
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+        <button className="btn btn-outline" onClick={onClose}>Close</button>
       </div>
     </div>
   );

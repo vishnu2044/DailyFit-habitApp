@@ -38,8 +38,10 @@ import {
   formatMinutesOfDay,
   formatTimeDelta,
   formatWeight,
+  getSplitDayForDate,
   getWeeklyFrequencyProgress,
   isHabitScheduledOn,
+  isRotatingWorkoutHabit,
   kgToDisplay,
   minutesToTimeInput,
   timeInputToMinutes,
@@ -172,7 +174,7 @@ export function TodayScreen(props: Props) {
   };
 
   const handleOneTapDone = async (h: Habit, currentStatus: RoutineDisplayStatus) => {
-    if (h.tracking_type === 'yes_no' && currentStatus !== 'Completed') {
+    if ((h.tracking_type === 'yes_no' || isRotatingWorkoutHabit(h)) && currentStatus !== 'Completed') {
       await onCompleteHabit(h.id, nowMinutes, null, '');
     } else {
       openCompleteModal(h);
@@ -208,20 +210,20 @@ export function TodayScreen(props: Props) {
 
       {/* Quick Action Pills */}
       <div className="row-scroll">
-        <button className="chip chip-mint" onClick={() => onQuickWater(250)}>
+        <button className="chip chip-cyan" onClick={() => onQuickWater(250)}>
           <Droplets size={14} /> +250ml Water
         </button>
-        <button className="chip" onClick={() => onNavigate('food')}>
+        <button className="chip chip-amber" onClick={() => onNavigate('food')}>
           <Utensils size={14} /> + Add Meal
         </button>
-        <button className="chip" onClick={() => onNavigate('workout')}>
+        <button className="chip chip-mint" onClick={() => onNavigate('workout')}>
           <Dumbbell size={14} /> + Activity
         </button>
-        <button className="chip" onClick={() => onUpdateSteps(stepLog.steps + 500, 'manual')}>
+        <button className="chip chip-cyan" onClick={() => onUpdateSteps(stepLog.steps + 500, 'manual')}>
           <Footprints size={14} /> +500 Steps
         </button>
         <button
-          className="chip"
+          className="chip chip-rose"
           onClick={() => {
             setWeightInput(kgToDisplay(latestWeight?.weight_kg ?? profile.current_weight_kg, unit).toFixed(1));
             setWeightNote('');
@@ -236,11 +238,11 @@ export function TodayScreen(props: Props) {
       </div>
 
       {/* Daily Routine Card */}
-      <div className="card">
+      <div className="card card-emerald">
         <div className="space-between">
           <div className="row">
-            <div className="brand-badge" style={{ width: 32, height: 32 }}>
-              <CheckCircle2 size={17} />
+            <div className="icon-box icon-emerald">
+              <CheckCircle2 size={18} />
             </div>
             <div>
               <h2>Daily Routine</h2>
@@ -275,6 +277,10 @@ export function TodayScreen(props: Props) {
           <>
             {activeRows.map(({ habit, log, status }) => {
               const sched = habit.schedule_type ?? 'fixed';
+              const splitPlan = isRotatingWorkoutHabit(habit)
+                ? getSplitDayForDate(habit.id, allHabitLogs, workouts, selectedDate)
+                : null;
+              const displayTitle = splitPlan ? splitPlan.title : habit.name;
               const plannedStr = habit.planned_time_minutes != null
                 ? formatMinutesOfDay(habit.planned_time_minutes, profile.preferred_time_format)
                 : sched === 'unscheduled'
@@ -285,7 +291,7 @@ export function TodayScreen(props: Props) {
               const weeklyProg = sched === 'weekly_frequency'
                 ? getWeeklyFrequencyProgress(habit, allHabitLogs, weekDays)
                 : null;
-              const isQtyHabit = habit.tracking_type === 'numeric' || sched === 'daily_quantity';
+              const isQtyHabit = !splitPlan && (habit.tracking_type === 'numeric' || sched === 'daily_quantity');
               const currentQty = log?.numeric_value ?? 0;
               const targetQty = habit.target_value ?? 1;
               const stepIncrement = habit.target_unit.toLowerCase() === 'ml' ? 250 : 1;
@@ -300,9 +306,10 @@ export function TodayScreen(props: Props) {
                     >
                       <Circle size={19} color={status === 'Missed' ? '#c27a18' : '#94a39e'} />
                       <div>
-                        <div style={{ fontWeight: 600, fontSize: 14 }}>{habit.name}</div>
+                        <div style={{ fontWeight: 600, fontSize: 14 }}>{displayTitle}</div>
                         <div className="muted" style={{ fontSize: 12 }}>
                           {plannedStr}
+                          {splitPlan ? ` • ${splitPlan.subtitle}` : ''}
                           {weeklyProg ? ` • ${weeklyProg.done}/${weeklyProg.target} this wk` : ''}
                           {isQtyHabit ? ` • ${currentQty}/${targetQty} ${habit.target_unit}` : ''}
                           {log?.skip_reason ? ` • ${log.skip_reason}` : ''}
@@ -364,6 +371,9 @@ export function TodayScreen(props: Props) {
                 {showCompleted && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
                     {completedRows.map(({ habit, log }) => {
+                      const splitPlan = isRotatingWorkoutHabit(habit)
+                        ? getSplitDayForDate(habit.id, allHabitLogs, workouts, selectedDate)
+                        : null;
                       const plannedStr = habit.planned_time_minutes != null
                         ? formatMinutesOfDay(habit.planned_time_minutes, profile.preferred_time_format)
                         : 'Anytime';
@@ -378,7 +388,9 @@ export function TodayScreen(props: Props) {
                           <div className="row" style={{ flex: 1 }}>
                             <CheckCircle2 size={17} color="var(--primary)" />
                             <div>
-                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{habit.name}</div>
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                                {splitPlan ? splitPlan.title : habit.name}
+                              </div>
                               <div className="muted" style={{ fontSize: 11.5 }}>
                                 {plannedStr}{actualStr}{delta ? ` (${delta})` : ''}
                               </div>
@@ -404,11 +416,11 @@ export function TodayScreen(props: Props) {
       </div>
 
       {/* Live Phone Steps Card */}
-      <div className="card">
+      <div className="card card-cyan">
         <div className="space-between">
           <div className="row">
-            <div className="brand-badge" style={{ width: 32, height: 32 }}>
-              <Footprints size={17} />
+            <div className="icon-box icon-cyan">
+              <Footprints size={18} />
             </div>
             <div>
               <h2>Daily Steps</h2>
@@ -449,26 +461,26 @@ export function TodayScreen(props: Props) {
 
       {/* 2x2 Metric Grid */}
       <div className="grid-2">
-        <div className="card" onClick={() => onNavigate('food')} style={{ cursor: 'pointer' }}>
+        <div className="card card-cyan" onClick={() => onNavigate('food')} style={{ cursor: 'pointer' }}>
           <div className="space-between">
             <span className="row muted" style={{ fontWeight: 600 }}>
-              <Droplets size={15} color="var(--primary)" /> Water
+              <Droplets size={15} color="var(--cyan)" /> Water
             </span>
-            <span style={{ color: 'var(--primary)', fontWeight: 700, fontSize: 12 }}>{waterPct}%</span>
+            <span style={{ color: 'var(--cyan)', fontWeight: 700, fontSize: 12 }}>{waterPct}%</span>
           </div>
           <div style={{ fontSize: 22, fontWeight: 750 }}>{waterTotal.toLocaleString()}</div>
           <span className="muted">Target: {profile.water_target_ml.toLocaleString()} ml</span>
           <div className="progress-track">
-            <div className="progress-fill" style={{ width: `${waterPct}%` }} />
+            <div className="progress-fill progress-fill-cyan" style={{ width: `${waterPct}%` }} />
           </div>
         </div>
 
-        <div className="card" onClick={() => onNavigate('food')} style={{ cursor: 'pointer' }}>
+        <div className="card card-amber" onClick={() => onNavigate('food')} style={{ cursor: 'pointer' }}>
           <div className="space-between">
             <span className="row muted" style={{ fontWeight: 600 }}>
-              <Utensils size={15} color="var(--primary)" /> Food
+              <Utensils size={15} color="var(--amber)" /> Food
             </span>
-            <span className="pill pill-mint">{meals.length} meals</span>
+            <span className="pill pill-amber">{meals.length} meals</span>
           </div>
           <div style={{ fontSize: 22, fontWeight: 750 }}>
             {approxCal > 0 ? `${approxCal.toLocaleString()} kcal` : `${foodCount} items`}
@@ -478,7 +490,7 @@ export function TodayScreen(props: Props) {
           </span>
         </div>
 
-        <div className="card" onClick={() => onNavigate('workout')} style={{ cursor: 'pointer' }}>
+        <div className="card card-emerald" onClick={() => onNavigate('workout')} style={{ cursor: 'pointer' }}>
           <div className="space-between">
             <span className="row muted" style={{ fontWeight: 600 }}>
               <Dumbbell size={15} color="var(--primary)" /> Activity
@@ -497,10 +509,10 @@ export function TodayScreen(props: Props) {
           </span>
         </div>
 
-        <div className="card" onClick={() => onNavigate('progress')} style={{ cursor: 'pointer' }}>
+        <div className="card card-rose" onClick={() => onNavigate('progress')} style={{ cursor: 'pointer' }}>
           <div className="space-between">
             <span className="row muted" style={{ fontWeight: 600 }}>
-              <Scale size={15} color="var(--primary)" /> Weight
+              <Scale size={15} color="var(--rose)" /> Weight
             </span>
             <span className="muted" style={{ fontSize: 11 }}>Latest</span>
           </div>

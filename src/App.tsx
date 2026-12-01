@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { App as CapApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { CheckCircle2, Dumbbell, Home, LineChart, Utensils } from 'lucide-react';
 import { api } from './services/api';
-import { todayIsoDate } from './utils/calculations';
+import { getSplitDayForDate, isRotatingWorkoutHabit, todayIsoDate } from './utils/calculations';
+import { syncHabitNotifications, syncNativeReminders } from './utils/notifications';
 import { startStepSensor } from './utils/stepSensor';
 import type {
   BodyMeasurement,
@@ -62,6 +65,8 @@ export default function App() {
   const stopSensorRef = useRef<(() => Promise<void>) | null>(null);
   const stepsRef = useRef(0);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [exitToast, setExitToast] = useState(false);
+  const lastBackPressRef = useRef(0);
 
   const loadAll = useCallback(async (dateStr: string) => {
     try {
@@ -90,6 +95,19 @@ export default function App() {
       setStepLog(resolvedStep);
       stepsRef.current = resolvedStep.steps;
       setError('');
+      syncHabitNotifications(h).catch(() => {});
+      if (p?.reminders_json) {
+        syncNativeReminders({
+          wakeEnabled: Boolean(p.reminders_json.wakeEnabled),
+          wakeMinutes: p.reminders_json.wakeMinutes ?? 7 * 60,
+          mealEnabled: Boolean(p.reminders_json.mealEnabled),
+          waterEnabled: Boolean(p.reminders_json.waterEnabled),
+          workoutEnabled: Boolean(p.reminders_json.workoutEnabled),
+          workoutMinutes: p.reminders_json.workoutMinutes ?? 8 * 60,
+          sleepEnabled: Boolean(p.reminders_json.sleepEnabled),
+          sleepMinutes: p.reminders_json.sleepMinutes ?? 23 * 60 + 30
+        }).catch(() => {});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to connect to DailyFit API');
     } finally {
@@ -106,6 +124,31 @@ export default function App() {
       stopSensorRef.current?.();
     };
   }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const handle = CapApp.addListener('backButton', () => {
+      if (voiceOpen) {
+        setVoiceOpen(false);
+        return;
+      }
+      if (tab !== 'today') {
+        setTab('today');
+        return;
+      }
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        CapApp.exitApp();
+      } else {
+        lastBackPressRef.current = now;
+        setExitToast(true);
+        setTimeout(() => setExitToast(false), 2000);
+      }
+    });
+    return () => {
+      handle.then((h) => h.remove());
+    };
+  }, [tab, voiceOpen]);
 
   const handleUpdateSteps = async (nextSteps: number, source: 'sensor' | 'motion' | 'manual') => {
     stepsRef.current = nextSteps;
@@ -194,6 +237,7 @@ export default function App() {
         onProfileClick={() => setTab('settings')}
       />
 
+      <main className="scroll-area">
       {tab === 'today' && (
         <TodayScreen
           selectedDate={selectedDate}
@@ -220,6 +264,34 @@ export default function App() {
               numeric_value: numericVal,
               note
             });
+            const targetHabit = habits.find((h) => h.id === habitId);
+            if (targetHabit && isRotatingWorkoutHabit(targetHabit)) {
+              const alreadyLogged = workouts.some(
+                (w) => !w.is_template && !w.is_rest_day && w.session_date === selectedDate
+              );
+              if (!alreadyLogged) {
+                const split = getSplitDayForDate(habitId, allHabitLogs, workouts, selectedDate);
+                await api.createWorkout({
+                  session_date: selectedDate,
+                  workout_type: 'Strength',
+                  title: split.title,
+                  duration_minutes: split.durationMinutes,
+                  is_rest_day: false,
+                  is_template: false,
+                  notes: split.subtitle,
+                  perceived_effort: null,
+                  exercises: split.exercises.map((ex) => ({
+                    exercise_name: ex.exercise_name,
+                    sets: ex.sets,
+                    reps: ex.reps,
+                    weight_kg: null,
+                    duration_seconds: null,
+                    distance_meters: null
+                  }))
+                });
+                setWorkouts(await api.getWorkouts());
+              }
+            }
             setAllHabitLogs(await api.getHabitLogs());
           }}
           onIncrementHabitQuantity={async (habit, existingLog, delta, actualMin) => {
@@ -266,18 +338,25 @@ export default function App() {
         <HabitsScreen
           habits={habits}
           allLogs={allHabitLogs}
+          workouts={workouts}
           timeFormat={profile.preferred_time_format}
           onCreateHabit={async (h) => {
             await api.createHabit(h);
-            setHabits(await api.getHabits());
+            const updated = await api.getHabits();
+            setHabits(updated);
+            syncHabitNotifications(updated).catch(() => {});
           }}
           onUpdateHabit={async (id, h) => {
             await api.updateHabit(id, h);
-            setHabits(await api.getHabits());
+            const updated = await api.getHabits();
+            setHabits(updated);
+            syncHabitNotifications(updated).catch(() => {});
           }}
           onDeleteHabit={async (id) => {
             await api.deleteHabit(id);
-            setHabits(await api.getHabits());
+            const updated = await api.getHabits();
+            setHabits(updated);
+            syncHabitNotifications(updated).catch(() => {});
           }}
         />
       )}
@@ -332,9 +411,45 @@ export default function App() {
           selectedDate={selectedDate}
           timeFormat={profile.preferred_time_format}
           workouts={workouts}
+          habits={habits}
+          allHabitLogs={allHabitLogs}
           sleepLogs={sleepLogs}
           onSaveWorkout={async (w) => {
             await api.createWorkout(w);
+            setWorkouts(await api.getWorkouts());
+          }}
+          onCompleteSplitForDate={async () => {
+            const rotHabit = habits.find((h) => isRotatingWorkoutHabit(h) && h.is_active && !h.is_archived);
+            const split = getSplitDayForDate(rotHabit?.id ?? null, allHabitLogs, workouts, selectedDate);
+            await api.createWorkout({
+              session_date: selectedDate,
+              workout_type: 'Strength',
+              title: split.title,
+              duration_minutes: split.durationMinutes,
+              is_rest_day: false,
+              is_template: false,
+              notes: split.subtitle,
+              perceived_effort: null,
+              exercises: split.exercises.map((ex) => ({
+                exercise_name: ex.exercise_name,
+                sets: ex.sets,
+                reps: ex.reps,
+                weight_kg: null,
+                duration_seconds: null,
+                distance_meters: null
+              }))
+            });
+            if (rotHabit) {
+              const now = new Date();
+              await api.upsertHabitLog({
+                habit_id: rotHabit.id,
+                log_date: selectedDate,
+                status: 'completed',
+                actual_time_minutes: now.getHours() * 60 + now.getMinutes(),
+                note: split.title
+              });
+              setAllHabitLogs(await api.getHabitLogs());
+            }
             setWorkouts(await api.getWorkouts());
           }}
           onDeleteWorkout={async (id) => {
@@ -389,6 +504,11 @@ export default function App() {
             setTab('today');
           }}
         />
+      )}
+      </main>
+
+      {exitToast && (
+        <div className="toast-pill">Press back again to exit</div>
       )}
 
       {tab !== 'settings' && (

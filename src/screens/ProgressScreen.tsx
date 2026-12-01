@@ -75,10 +75,12 @@ export function ProgressScreen({
       </div>
 
       {/* Weight Trajectory Card */}
-      <div className="card">
+      <div className="card card-rose">
         <div className="space-between">
           <div className="row">
-            <Scale size={18} color="var(--primary)" />
+            <div className="icon-box icon-rose">
+              <Scale size={18} />
+            </div>
             <h2>Weight Trajectory</h2>
           </div>
           <span className="pill pill-mint">
@@ -260,15 +262,15 @@ function WeightAreaChart({
       <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', height: 160, background: 'var(--surface-soft)', borderRadius: 14 }}>
         <defs>
           <linearGradient id="wtGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#0d6e5b" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#0d6e5b" stopOpacity="0.02" />
+            <stop offset="0%" stopColor="#10b981" stopOpacity="0.32" />
+            <stop offset="100%" stopColor="#10b981" stopOpacity="0.02" />
           </linearGradient>
         </defs>
-        <line x1={pad} y1={ty} x2={W - pad} y2={ty} stroke="#3a7ca5" strokeWidth="1.5" strokeDasharray="5 4" />
+        <line x1={pad} y1={ty} x2={W - pad} y2={ty} stroke="#38bdf8" strokeWidth="1.5" strokeDasharray="5 4" />
         {areaPoints && <polygon points={areaPoints} fill="url(#wtGrad)" />}
-        {vals.length > 1 && <polyline fill="none" stroke="#0d6e5b" strokeWidth="2.8" strokeLinecap="round" points={points} />}
+        {vals.length > 1 && <polyline fill="none" stroke="#10b981" strokeWidth="2.8" strokeLinecap="round" points={points} />}
         {vals.map((v, i) => (
-          <circle key={i} cx={xFor(i)} cy={yFor(v)} r="4.5" fill="#ffffff" stroke="#0d6e5b" strokeWidth="2.5" />
+          <circle key={i} cx={xFor(i)} cy={yFor(v)} r="4.5" fill="#0f1d28" stroke="#10b981" strokeWidth="2.5" />
         ))}
       </svg>
       <div className="space-between muted" style={{ marginTop: 6 }}>

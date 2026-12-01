@@ -12,7 +12,7 @@ export type HabitCategory =
   | 'Hydration'
   | 'Personal'
   | 'Custom';
-export type HabitScheduleType = 'fixed' | 'weekly_frequency' | 'daily_quantity' | 'unscheduled';
+export type HabitScheduleType = 'fixed' | 'weekly_frequency' | 'daily_quantity' | 'unscheduled' | 'rotating_split';
 export type HabitTrackingType = 'yes_no' | 'numeric' | 'duration';
 export type HabitLogStatus = 'completed' | 'skipped' | 'not_recorded';
 export type RoutineDisplayStatus = 'Completed' | 'Skipped' | 'Missed' | 'Pending' | 'Not scheduled';

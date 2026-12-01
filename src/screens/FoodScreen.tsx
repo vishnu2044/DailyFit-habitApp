@@ -56,10 +56,12 @@ export function FoodScreen(props: Props) {
   return (
     <div className="page">
       {/* Daily Hydration Card with Ring */}
-      <div className="card">
+      <div className="card card-cyan">
         <div className="space-between">
           <div className="row">
-            <Droplets size={18} color="var(--primary)" />
+            <div className="icon-box icon-cyan">
+              <Droplets size={18} />
+            </div>
             <h2>Daily Hydration</h2>
           </div>
           <div className="row">
@@ -115,13 +117,15 @@ export function FoodScreen(props: Props) {
       </div>
 
       {/* Daily Fuel Summary Card */}
-      <div className="card">
+      <div className="card card-amber">
         <div className="space-between">
           <div className="row">
-            <Utensils size={18} color="var(--primary)" />
+            <div className="icon-box icon-amber">
+              <Utensils size={18} />
+            </div>
             <h2>Daily Fuel</h2>
           </div>
-          <span className="pill pill-mint">Approx. Estimate</span>
+          <span className="pill pill-amber">Approx. Estimate</span>
         </div>
         <div className="space-between">
           <div>
