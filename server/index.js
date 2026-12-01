@@ -487,16 +487,9 @@ app.use((err, _req, res, _next) => {
 });
 
 if (!process.env.VERCEL) {
-  initDatabase()
-    .then(() => {
-      app.listen(PORT, () => {
-        console.log(`DailyFit API listening on http://localhost:${PORT} (Neon PostgreSQL connected)`);
-      });
-    })
-    .catch((err) => {
-      console.error('Failed to initialize Neon PostgreSQL database:', err);
-      process.exit(1);
-    });
+  app.listen(PORT, () => {
+    console.log(`DailyFit API listening on http://localhost:${PORT}`);
+  });
 }
 
 export default app;

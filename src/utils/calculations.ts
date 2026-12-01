@@ -77,7 +77,12 @@ export function getSplitDayForDate(
     }
   }
   for (const w of workouts) {
-    if (!w.is_template && !w.is_rest_day && w.session_date < dateStr) {
+    if (
+      !w.is_template &&
+      !w.is_rest_day &&
+      w.session_date < dateStr &&
+      (w.title.startsWith('Day 1') || w.title.startsWith('Day 2') || w.title.startsWith('Day 3'))
+    ) {
       completedDates.add(w.session_date);
     }
   }
