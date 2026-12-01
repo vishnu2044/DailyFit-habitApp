@@ -85,6 +85,14 @@ app.get('/api/habits', async (_req, res) => {
 
 app.post('/api/habits', async (req, res) => {
   const h = req.body;
+  if (h.schedule_type === 'rotating_split') {
+    const existing = await pool.query(
+      "SELECT * FROM habits WHERE is_archived = FALSE AND schedule_type = 'rotating_split' LIMIT 1"
+    );
+    if (existing.rows.length > 0) {
+      return res.json(existing.rows[0]);
+    }
+  }
   const { rows } = await pool.query(
     `INSERT INTO habits (
       name, description, category, tracking_type, target_value, target_unit,

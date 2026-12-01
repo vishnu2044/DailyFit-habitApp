@@ -315,10 +315,30 @@ export default function App() {
               skip_reason: reason,
               note
             });
+            const targetHabit = habits.find((h) => h.id === habitId);
+            if (targetHabit && isRotatingWorkoutHabit(targetHabit)) {
+              const daySplitWorkouts = workouts.filter(
+                (w) => !w.is_template && !w.is_rest_day && w.session_date === selectedDate && w.title.startsWith('Day ')
+              );
+              for (const dw of daySplitWorkouts) {
+                await api.deleteWorkout(dw.id);
+              }
+              if (daySplitWorkouts.length > 0) setWorkouts(await api.getWorkouts());
+            }
             setAllHabitLogs(await api.getHabitLogs());
           }}
           onClearHabitLog={async (habitId) => {
             await api.deleteHabitLog(habitId, selectedDate);
+            const targetHabit = habits.find((h) => h.id === habitId);
+            if (targetHabit && isRotatingWorkoutHabit(targetHabit)) {
+              const daySplitWorkouts = workouts.filter(
+                (w) => !w.is_template && !w.is_rest_day && w.session_date === selectedDate && w.title.startsWith('Day ')
+              );
+              for (const dw of daySplitWorkouts) {
+                await api.deleteWorkout(dw.id);
+              }
+              if (daySplitWorkouts.length > 0) setWorkouts(await api.getWorkouts());
+            }
             setAllHabitLogs(await api.getHabitLogs());
           }}
           onQuickWater={async (ml) => {
@@ -453,7 +473,15 @@ export default function App() {
             setWorkouts(await api.getWorkouts());
           }}
           onDeleteWorkout={async (id) => {
+            const deleted = workouts.find((w) => w.id === id);
             await api.deleteWorkout(id);
+            if (deleted && !deleted.is_template && !deleted.is_rest_day) {
+              const rotHabit = habits.find((h) => isRotatingWorkoutHabit(h) && !h.is_archived);
+              if (rotHabit) {
+                await api.deleteHabitLog(rotHabit.id, deleted.session_date);
+                setAllHabitLogs(await api.getHabitLogs());
+              }
+            }
             setWorkouts(await api.getWorkouts());
           }}
           onAddSleep={async (s) => {

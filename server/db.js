@@ -165,6 +165,40 @@ export async function initDatabase() {
     );
   `);
 
+  // Migrate legacy separate Day 1 / Day 2 / Day 3 workout habits into one rotating split habit
+  const legacySplit = await pool.query(
+    "SELECT id FROM habits WHERE is_archived = FALSE AND (name LIKE 'Day 1 – Upper Body%' OR name LIKE 'Day 2 – Leg Day%' OR name LIKE 'Day 3 – Upper Body%') ORDER BY id ASC"
+  );
+  if (legacySplit.rows.length > 0) {
+    const existingRot = await pool.query(
+      "SELECT id FROM habits WHERE is_archived = FALSE AND schedule_type = 'rotating_split' LIMIT 1"
+    );
+    let targetRotId = existingRot.rows[0]?.id;
+    if (!targetRotId) {
+      const ins = await pool.query(
+        `INSERT INTO habits (
+          name, description, category, tracking_type, target_value, target_unit,
+          planned_time_minutes, repeat_days_mask, schedule_type, weekly_target_days,
+          reminder_enabled, reminder_time_minutes, is_active, is_archived
+        ) VALUES (
+          'Daily Workout Split (Day 1 → Day 2 → Day 3)',
+          'Day 1: Shoulder/Chest/Triceps · Day 2: Legs · Day 3: Back/Biceps',
+          'Fitness', 'duration', 50, 'min', 480, 127, 'rotating_split', 6, FALSE, 480, TRUE, FALSE
+        ) RETURNING id`
+      );
+      targetRotId = ins.rows[0].id;
+    }
+    const legacyIds = legacySplit.rows.map((r) => r.id);
+    await pool.query(
+      `INSERT INTO habit_logs (habit_id, log_date, status, actual_time_minutes, numeric_value, note, skip_reason)
+       SELECT $1, log_date, status, actual_time_minutes, numeric_value, note, skip_reason
+       FROM habit_logs WHERE habit_id = ANY($2::int[])
+       ON CONFLICT (habit_id, log_date) DO NOTHING`,
+      [targetRotId, legacyIds]
+    );
+    await pool.query('DELETE FROM habits WHERE id = ANY($1::int[])', [legacyIds]);
+  }
+
   // Seed 3-day workout split templates if no templates exist yet
   const tplCount = await pool.query('SELECT COUNT(*)::int AS cnt FROM workout_sessions WHERE is_template = TRUE');
   if (tplCount.rows[0].cnt === 0) {

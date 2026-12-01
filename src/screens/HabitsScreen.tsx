@@ -319,7 +319,15 @@ export function HabitsScreen({
           onClose={() => setTemplatesOpen(false)}
           onAddSelected={async (selectedHabits) => {
             for (const h of selectedHabits) {
-              await onCreateHabit(h);
+              const duplicate = habits.some(
+                (existing) =>
+                  !existing.is_archived &&
+                  (existing.name.toLowerCase() === h.name.toLowerCase() ||
+                    (h.schedule_type === 'rotating_split' && existing.schedule_type === 'rotating_split'))
+              );
+              if (!duplicate) {
+                await onCreateHabit(h);
+              }
             }
             setTemplatesOpen(false);
           }}

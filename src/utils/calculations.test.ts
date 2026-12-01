@@ -155,5 +155,23 @@ test('getSplitDayForDate rotates Day 1 -> Day 2 -> Day 3 -> Day 1', () => {
     actual_time_minutes: 480, numeric_value: null, note: '', skip_reason: null
   });
   assert.equal(getSplitDayForDate(1, logs, [], '2026-12-04').dayNumber, 1);
+
+  // Skipped day does NOT advance rotation
+  logs.push({
+    id: 4, habit_id: 1, log_date: '2026-12-04', status: 'skipped',
+    actual_time_minutes: null, numeric_value: null, note: '', skip_reason: 'Felt tired'
+  });
+  assert.equal(getSplitDayForDate(1, logs, [], '2026-12-05').dayNumber, 1);
+
+  // Habit streak counts consecutive completed split days
+  const rotHabit: Habit = {
+    id: 1, name: 'Daily Workout Split (Day 1 → Day 2 → Day 3)', description: '',
+    category: 'Fitness', tracking_type: 'duration', target_value: 50, target_unit: 'min',
+    planned_time_minutes: 480, repeat_days_mask: 127, schedule_type: 'rotating_split',
+    weekly_target_days: 6, reminder_enabled: false, reminder_time_minutes: null,
+    is_active: true, is_archived: false
+  };
+  const byDate = new Map(logs.map((l) => [l.log_date, l]));
+  assert.equal(calculateHabitStreak(rotHabit, byDate, '2026-12-03'), 3);
 });
 
