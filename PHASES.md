@@ -1,152 +1,93 @@
-# DailyFit – Development Phases & Improvement Roadmap
+# DailyFit – Feasibility-Ordered Phases & Status Tracker
 
-This document tracks every phase of **DailyFit** based on the **User-Friendly Product & UX Improvement Plan**, mapping what is already built (`[x]`) and what remains (`[ ]`).
-
-> **Core Principle:** *Track everything with minimum effort. Understand progress without manually analysing everything.*
+> **Status Legend:** `[x]` Completed · `[-]` In Progress · `[ ]` Planned / Not Started  
+> **Goal:** A **free, personal, secure, 100% offline-capable** Android APK & Web app with effortless daily tracking.
 
 ---
 
 ## Phase Overview
 
-| Phase | Scope | Status |
-|---|---|---|
-| **Foundation** | Core Stack (Vite + React + TS + Capacitor + Neon PostgreSQL + Step Sensor) | `Completed` |
-| **Phase 1** | Today Screen Redesign, Navigation & Quick Actions | `Completed` |
-| **Phase 2** | Simplify Habit Creation, Templates & Flexible Scheduling | `Completed` |
-| **Phase 3** | Personal Food Library, Meal Presets & Smart Water Reminders | `Not Started` |
-| **Phase 4** | Exercise Library, Rest Timer & Previous-Performance Comparison | `Not Started` |
-| **Phase 5** | One-Tap Voice Input & Natural-Language Command Parsing | `Not Started` |
-| **Phase 6** | Smart Daily Summary, Weekly/Monthly Reports & Actionable Notifications | `Not Started` |
-| **Phase 7** | Offline-First Cache/Sync, Widgets, Health Connect & Advanced Integrations | `Not Started` |
+| Phase | Scope | Feasibility | Status |
+|---|---|---|---|
+| **Foundation** | Core App (React + TS + Capacitor + Neon DB + Dark UI + Notifications) | Done | `Completed` |
+| **Phase 1** | Today Command Center, Quick Actions, Back Button & Scroll Fix | Done | `Completed` |
+| **Phase 2** | Flexible Habits, Routine Templates, 3-Day Split Sync & Food/Water Sync | Done | `Completed` |
+| **Phase 3** | Offline-First Local DB (`SQLite` + `IndexedDB`) & Native Step Sensor | High | `Completed` |
+| **Phase 4** | App Lock (Biometric/PIN) & Automated Local/Encrypted Backups | High | `Not Started` |
+| **Phase 5** | Personal Food Library, Meal Presets & Smarter Workout Logging | High | `Not Started` |
+| **Phase 6** | Offline Voice Quick-Log & Actionable Notification Buttons | Medium | `Not Started` |
+| **Phase 7** | Low-Energy Day Mode, Sleep/Recovery Coach & Plain-English Insights | Medium | `Not Started` |
+| **Phase 8** | Optional Cloud Sync Toggle & Android Home-Screen Widgets | Lower | `Not Started` |
 
 ---
 
 ## Foundation – Core App & Database (`Completed`)
-
-- [x] Vite + React + TypeScript + Capacitor (`com.dailyfit.app`) project setup
-- [x] Node/Express REST API + Neon PostgreSQL auto-migrated schema (`12` tables including `step_logs`)
-- [x] Onboarding, Biometrics & Goals (`kg/lb`, `12h/24h`, language)
-- [x] Emerald & slate web/mobile UI with sticky header, Voice pill, and top-right Profile avatar
-- [x] Phone step tracking (`DeviceMotion` browser fallback + `StepCounterPlugin.java` for Android hardware sensor)
-- [x] JSON/CSV export, delete-all-data, and unit tests (`npm test`, `npm run build`)
-
----
-
-## Phase 1 – Today Screen Redesign, Navigation & Quick Actions (`Completed`)
-
-**Goal:** Make Today the fast daily command center where common actions take seconds without leaving the screen.
-
-### Navigation & Layout
-- [x] 5 primary tabs: `Today`, `Habits`, `Food`, `Activity`, `Progress`
-- [x] Rename `Workout` tab to `Activity` (housing Workouts, Steps, and Sleep)
-- [x] Profile & Settings accessible from top-right avatar
-- [x] Greeting, current date, date switcher (`<` / `>`), and daily completion progress ring
-- [x] Water, Food, Activity, and Latest Weight summary cards on Today
-
-### Today UX & Quick Actions
-- [x] Automatically show only today's scheduled habits
-- [x] Quick-action chips: `+ Water`, `+ Meal`, `+ Activity`, `+ Steps`, `+ Weight`, `Voice`
-- [x] Order Today's habits by status & time (overdue habits near the top)
-- [x] Highlight the next upcoming activity card
-- [x] One-tap direct habit completion on Today (without opening a modal for simple Yes/No habits)
-- [x] Collapsible "Completed" habits section to keep Today uncluttered
+- [x] Vite + React 19 + TypeScript + Capacitor 7 (`com.dailyfit.app`)
+- [x] Express API + Neon PostgreSQL 12-table schema (`server/db.js`, Vercel serverless ready)
+- [x] Onboarding, Biometrics & Goals (`kg/lb`, `12h/24h`, English/Malayalam)
+- [x] Dark Navy & Emerald colorful UI + Custom App Icon + `WindowInsets` status-bar fix
+- [x] Native Android exact daily notifications (`at + every: 'day'`, `USE_EXACT_ALARM`, 6 water nudges, 3s test button)
+- [x] JSON/CSV export, delete-all-data, and unit tests (`npm test`)
 
 ---
 
-## Phase 2 – Simplify Habit Creation, Templates & Flexible Scheduling (`Completed`)
-
-**Goal:** Remove friction from creating routines and support real-life flexible schedules.
-
-### Categories & Routine Templates
-- [x] Basic habit CRUD, pause/archive/delete, skip reasons, and scheduled-day streaks
-- [x] Update predefined categories: `Morning routine`, `Health`, `Fitness`, `Nutrition`, `Personal development`, `Sleep`, `Other`
-- [x] Ready-made habit routine templates (e.g., *Morning routine*, *Evening routine*, *Sleep routine*, *Workout routine*, *Hydration routine*, *Weight-loss routine*)
-- [x] Duplicate an existing habit in one tap
-
-### Flexible Scheduling & Tracking
-- [x] Fixed schedule (time + selected weekdays)
-- [x] Weekly frequency target (e.g., *Exercise 4 days per week*)
-- [x] Daily quantity target with multiple completion entries per day (e.g., *Drink 2,500 ml water*)
-- [x] Unscheduled / manual tracking (log anytime without overdue/missed state)
-- [x] Habits without a specific time & flexible reminders
-- [x] Weekly completion percentage & habit calendar view
+## Phase 1 – Today Screen, Navigation & Quick Actions (`Completed`)
+- [x] 5 primary tabs (`Today`, `Habits`, `Food`, `Activity`, `Progress`) + Profile avatar Settings
+- [x] Daily completion ring, overdue-first habit ordering, Next Upcoming banner, collapsible Completed section
+- [x] One-tap Yes/No completion & quick-action chips (`+250ml Water`, `+ Meal`, `+ Activity`, `+500 Steps`, `+ Weight`, `Voice`)
+- [x] Android hardware back-button navigation (`@capacitor/app`)
 
 ---
 
-## Phase 3 – Personal Food Library, Meal Presets & Smart Water Logging (`Not Started`)
-
-**Goal:** Eliminate repetitive typing when logging regular meals and drinks.
-
-### Food Library & Meal Presets
-- [x] Meal logging by category (`Breakfast`, `Lunch`, `Evening snack`, `Dinner`, `Other snack`) with manual quantities
-- [ ] Personal food library (save frequent foods like *Dosa*, *Idli*, *Rice*, *Cherupayar curry*, *Green gram dosa*, *Egg*, *Banana*, *Cucumber*, *Carrot*, *Tea*)
-- [ ] One-tap **Meal Presets** (e.g., *"My usual breakfast"* = 2 dosas + green gram curry + tea) with quick quantity adjustment
-- [ ] Auto-calculate clearly-labelled approximate calories from saved food library entries
-
-### Water Tracking Improvements
-- [x] Quick-add (`+200 ml`, `+250 ml`, `+500 ml`), Custom amount, Undo last, Daily target & remaining ml
-- [ ] Waking-hours-only water reminders (avoid reminders during sleeping hours)
+## Phase 2 – Flexible Habits, Templates & Cross-Section Sync (`Completed`)
+- [x] 7 habit categories, 4 schedule types + rotating 3-day workout split (`Day 1 → Day 2 → Day 3`)
+- [x] Ready-Made Routines modal with per-task checkboxes & duplicate prevention
+- [x] One-tap Duplicate, Pause/Archive, 28-day Calendar heatmap, Weekly completion %, per-habit notification time
+- [x] Single-source-of-truth sync: Split Workouts ↔ Activity, Water habits ↔ Hydration, Meal habits ↔ Food
 
 ---
 
-## Phase 4 – Workout Templates & Previous-Performance Comparison (`Not Started`)
-
-**Goal:** Keep workout tracking practical and show strength/consistency progress at a glance.
-
-- [x] Workout sessions, exercises (sets/reps/weight), reusable templates, and Planned Rest Day toggle
-- [ ] Exercise library (save dumbbell, barbell, and bodyweight exercises)
-- [ ] **Previous-performance comparison** inline during logging (*Previous: 5 kg × 10* vs. *Today: 5 kg × 12*)
-- [ ] Rest timer between sets
-- [ ] Workout calendar view & Personal Records (PRs)
+## Phase 3 – Offline-First Local Storage & Native Step Sensor (`Completed`)
+**Why first:** Eliminates network dependency, loading delays, and cloud hosting requirements while keeping data private on-device.
+- [x] Install & configure `@capacitor-community/sqlite` for Android APK local persistence
+- [x] Implement IndexedDB storage adapter for Web (`npm run dev` / PWA) sharing the same repository interface
+- [x] Migrate all reads/writes in `src/services/` to local-first storage (with optional Neon cloud backup toggle)
+- [x] Register `StepCounterPlugin.java` in `MainActivity.java` (`registerPlugin(StepCounterPlugin.class)`) for native Android `TYPE_STEP_COUNTER` background steps
 
 ---
 
-## Phase 5 – One-Tap Voice Input & Natural-Language Parsing (`Not Started`)
-
-**Goal:** Let users speak naturally to log water, meals, workouts, steps, sleep, or weight—always with confirmation before saving.
-
-- [x] Prominent `Voice` button in header & placeholder modal
-- [ ] Microphone permission flow & speech-to-text (Android SpeechRecognizer / Web Speech API)
-- [ ] 3 modes: `Quick Record`, `Daily Summary`, `Food Log`
-- [ ] Natural-language command extraction:
-  - Water (*"I drank 500 ml water"*)
-  - Food (*"I ate two dosas and green gram curry"*)
-  - Workout (*"I completed chest and triceps workout"*)
-  - Steps (*"I walked 3000 steps"*)
-  - Sleep (*"I slept at 11 PM and woke at 7 AM"*)
-  - Weight (*"My weight is 89 kg"*)
-- [ ] Editable transcript + confirmation preview (never auto-save uncertain quantities, foods, or times)
-- [ ] Voice journal history & English/Malayalam device testing
+## Phase 4 – Security, App Lock & Local Backups (`Not Started`)
+**Why second:** Protects sensitive personal health logs and ensures zero data loss across APK updates/reinstalls.
+- [ ] Optional **App Lock** using Capacitor biometric/PIN authentication on app launch/resume
+- [ ] Automated local JSON backup export to device storage (Downloads/Documents)
+- [ ] Optional passphrase-encrypted backup export & import/restore with confirmation preview
 
 ---
 
-## Phase 6 – Smart Daily Summary, Reports & Notifications (`Not Started`)
-
-**Goal:** Give clear, supportive daily and weekly insights without requiring manual chart analysis.
-
-- [x] Weight Trajectory card, 7-day rolling average, `30D/90D/180D/All-Time` chart, and body measurements
-- [ ] **Smart Daily Summary** end-of-day report (habits, water, workout, steps, meals) with supportive, non-judgmental tomorrow suggestions
-- [ ] **Weekly & Monthly Reports:** Weight trend, habit completion %, workout consistency, avg daily steps, avg water intake, meal logging consistency, measurement changes
-- [ ] Skip-reason analytics
-- [ ] Android notification action buttons (e.g., *Mark Done* / *+250 ml* directly from notification)
+## Phase 5 – Food Presets & Smarter Workout Logging (`Not Started`)
+**Why third:** Cuts daily typing friction by 80% for meals and workouts.
+- [ ] **Personal Food Library:** Save frequent foods (*Dosa, Idli, Rice, Cherupayar curry, Egg, Banana, Tea*) with household units & approx. calories
+- [ ] **One-Tap Meal Presets:** Save & reuse full meals (e.g., *"My usual breakfast"*) with quick quantity adjustment
+- [ ] **Previous-Performance Workout View:** Show last session's weights/reps inline next to today's exercises
+- [ ] **Rest Timer & Personal Bests:** Built-in countdown timer between sets + automatic PR badges
 
 ---
 
-## Phase 7 – Offline-First Sync, Widgets & Health Connect (`Not Started`)
-
-**Goal:** Full offline reliability, background sync, and native Android ecosystem integrations.
-
-- [ ] Offline-first local storage (IndexedDB / SQLite) + conflict-safe sync with Neon PostgreSQL & visible sync status
-- [ ] Automatic scheduled backup
-- [ ] Android home-screen widgets (Today routine, water, steps)
-- [ ] Google Fit / Health Connect integration
-- [ ] Custom themes, optional AI-based weekly insights, and subtle achievements
+## Phase 6 – Offline Voice Quick-Log & Actionable Notifications (`Not Started`)
+- [ ] On-device speech-to-text (Android SpeechRecognizer / Web Speech API) with microphone permission flow
+- [ ] Local rule/command parser (*"250 ml water"*, *"weight 72.4 kg"*, *"2 dosas for breakfast"*, *"3000 steps"*)
+- [ ] Confirmation preview card before saving (never auto-save uncertain inputs)
+- [ ] Android notification action buttons (`Done`, `+250 ml`, `Snooze 30m`) for zero-open logging
 
 ---
 
-## Product Decisions to Confirm
+## Phase 7 – Adaptive Coaching & Plain-English Insights (`Not Started`)
+- [ ] **"Low-Energy Day" Mode:** One-tap scaling of today's routine & targets to preserve momentum without guilt
+- [ ] **Sleep & Recovery Nudges:** Suggest rest day / shift heavy split when sleep `< 6h` or skipped due to fatigue/illness
+- [ ] **Smart Daily Summary & Weekly Insights:** Plain-English takeaways (hydration vs. 7-day weight trend, most-skipped habit & reasons, 14-day plateau detector)
 
-1. **Feel:** Minimal / Detailed / Smart (adaptive)
-2. **Primary Input:** Manual buttons / Mostly voice / Both voice and manual
-3. **Automation Level:** Low / Moderate / High
-4. **Primary Platform:** Android app / Mobile PWA / Android and Web
+---
+
+## Phase 8 – Optional Cloud Sync & Android Widgets (`Not Started`)
+- [ ] Optional conflict-safe Neon/cloud sync toggle with visible sync status indicator
+- [ ] Android home-screen glance widget (Today ring, current workout split day, `+250 ml` water, steps)

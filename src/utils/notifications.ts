@@ -4,6 +4,15 @@ import type { Habit, ReminderSettings } from '../types/models';
 
 const CHANNEL_ID = 'dailyfit_reminders';
 
+function nextDailyDate(hour: number, minute: number): Date {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, minute, 0, 0);
+  if (target.getTime() <= now.getTime()) {
+    target.setDate(target.getDate() + 1);
+  }
+  return target;
+}
+
 export const WATER_REMINDER_TIMES: Array<{ hour: number; minute: number; label: string }> = [
   { hour: 9, minute: 0, label: '9:00 AM' },
   { hour: 11, minute: 30, label: '11:30 AM' },
@@ -66,7 +75,7 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
     title: string;
     body: string;
     channelId: string;
-    schedule: { on: { hour: number; minute: number }; repeats: boolean; allowWhileIdle: boolean };
+    schedule: { at: Date; every: 'day'; allowWhileIdle: boolean };
   }> = [];
 
   if (reminders.wakeEnabled) {
@@ -76,8 +85,8 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
       body: 'Good morning! Log your wake-up time when ready.',
       channelId: CHANNEL_ID,
       schedule: {
-        on: { hour: Math.floor(reminders.wakeMinutes / 60), minute: reminders.wakeMinutes % 60 },
-        repeats: true,
+        at: nextDailyDate(Math.floor(reminders.wakeMinutes / 60), reminders.wakeMinutes % 60),
+        every: 'day',
         allowWhileIdle: true
       }
     });
@@ -90,8 +99,8 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
         body: `Hydration check (${slot.label}) — log a glass of water in DailyFit.`,
         channelId: CHANNEL_ID,
         schedule: {
-          on: { hour: slot.hour, minute: slot.minute },
-          repeats: true,
+          at: nextDailyDate(slot.hour, slot.minute),
+          every: 'day',
           allowWhileIdle: true
         }
       });
@@ -103,7 +112,7 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
       title: 'Meal check-in',
       body: 'Record your meals in DailyFit when convenient.',
       channelId: CHANNEL_ID,
-      schedule: { on: { hour: 13, minute: 0 }, repeats: true, allowWhileIdle: true }
+      schedule: { at: nextDailyDate(13, 0), every: 'day', allowWhileIdle: true }
     });
   }
   if (reminders.workoutEnabled) {
@@ -113,8 +122,8 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
       body: 'Time for your planned movement or rest check-in.',
       channelId: CHANNEL_ID,
       schedule: {
-        on: { hour: Math.floor(reminders.workoutMinutes / 60), minute: reminders.workoutMinutes % 60 },
-        repeats: true,
+        at: nextDailyDate(Math.floor(reminders.workoutMinutes / 60), reminders.workoutMinutes % 60),
+        every: 'day',
         allowWhileIdle: true
       }
     });
@@ -126,8 +135,8 @@ export async function syncNativeReminders(reminders: ReminderSettings): Promise<
       body: 'Winding down for sleep.',
       channelId: CHANNEL_ID,
       schedule: {
-        on: { hour: Math.floor(reminders.sleepMinutes / 60), minute: reminders.sleepMinutes % 60 },
-        repeats: true,
+        at: nextDailyDate(Math.floor(reminders.sleepMinutes / 60), reminders.sleepMinutes % 60),
+        every: 'day',
         allowWhileIdle: true
       }
     });
@@ -164,11 +173,48 @@ export async function syncHabitNotifications(habits: Habit[]): Promise<void> {
         body: h.description || 'DailyFit habit reminder',
         channelId: CHANNEL_ID,
         schedule: {
-          on: { hour: Math.floor(mins / 60), minute: mins % 60 },
-          repeats: true,
+          at: nextDailyDate(Math.floor(mins / 60), mins % 60),
+          every: 'day',
           allowWhileIdle: true
         }
       };
     })
   });
+}
+
+export async function sendTestNotification(): Promise<{ ok: boolean; message: string }> {
+  if (Capacitor.isNativePlatform()) {
+    const granted = await ensureChannelAndPermission();
+    if (!granted) {
+      return { ok: false, message: 'Notification permission denied. Enable it in Phone Settings.' };
+    }
+    await LocalNotifications.schedule({
+      notifications: [
+        {
+          id: 9999,
+          title: 'DailyFit Test Reminder',
+          body: 'Notifications are working on your phone!',
+          channelId: CHANNEL_ID,
+          schedule: {
+            at: new Date(Date.now() + 3000),
+            allowWhileIdle: true
+          }
+        }
+      ]
+    });
+    return { ok: true, message: 'Test notification scheduled! It will appear in 3 seconds.' };
+  }
+
+  if (typeof window !== 'undefined' && 'Notification' in window) {
+    const perm = await window.Notification.requestPermission();
+    if (perm === 'granted') {
+      setTimeout(() => {
+        new window.Notification('DailyFit Test Reminder', {
+          body: 'Notifications are working!'
+        });
+      }, 3000);
+      return { ok: true, message: 'Browser test notification will appear in 3 seconds.' };
+    }
+  }
+  return { ok: false, message: 'Notifications not supported in this environment.' };
 }

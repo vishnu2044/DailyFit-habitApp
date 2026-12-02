@@ -3,11 +3,12 @@ import type { TimeFormatPref, UserProfile, WeightUnit } from '../types/models';
 import { displayToKg } from '../utils/calculations';
 
 interface Props {
+  initialDisplayName?: string;
   onComplete: (profile: Partial<UserProfile>, initialWeightKg: number) => Promise<void>;
 }
 
-export function OnboardingScreen({ onComplete }: Props) {
-  const [displayName, setDisplayName] = useState('');
+export function OnboardingScreen({ initialDisplayName = '', onComplete }: Props) {
+  const [displayName, setDisplayName] = useState(initialDisplayName);
   const [age, setAge] = useState('');
   const [heightCm, setHeightCm] = useState('170');
   const [unit, setUnit] = useState<WeightUnit>('kg');

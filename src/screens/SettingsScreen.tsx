@@ -1,23 +1,42 @@
 import { useState } from 'react';
-import { Bell, Database, Sliders, TrendingUp } from 'lucide-react';
+import { Bell, Database, KeyRound, LogOut, Sliders, TrendingUp, UserCog } from 'lucide-react';
+import type { PublicUser } from '../services/auth';
 import type { ReminderSettings, TimeFormatPref, UserProfile, WeightUnit } from '../types/models';
 import { displayToKg, formatWeight, kgToDisplay } from '../utils/calculations';
-import { requestNotificationPermission, syncNativeReminders } from '../utils/notifications';
+import { requestNotificationPermission, sendTestNotification, syncNativeReminders } from '../utils/notifications';
 
 interface Props {
   profile: UserProfile;
+  currentUser: PublicUser;
   onSaveProfile: (p: Partial<UserProfile>) => Promise<void>;
+  onUpdateAccount: (updates: { newUsername?: string; displayName: string; email: string }) => Promise<void>;
+  onChangePassword: (currentPassword: string, newPassword: string) => Promise<void>;
+  onLogout: () => Promise<void>;
   onExportJson: () => Promise<Record<string, unknown>>;
   onDeleteAll: () => Promise<void>;
 }
 
 export function SettingsScreen({
   profile,
+  currentUser,
   onSaveProfile,
+  onUpdateAccount,
+  onChangePassword,
+  onLogout,
   onExportJson,
   onDeleteAll
 }: Props) {
   const [name, setName] = useState(profile.display_name);
+  const [acctUsername, setAcctUsername] = useState(currentUser.username);
+  const [acctDisplayName, setAcctDisplayName] = useState(currentUser.displayName);
+  const [acctEmail, setAcctEmail] = useState(currentUser.email);
+  const [editingAccount, setEditingAccount] = useState(false);
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [curPassword, setCurPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [accountMsg, setAccountMsg] = useState('');
+  const [accountErr, setAccountErr] = useState('');
   const [unit, setUnit] = useState<WeightUnit>(profile.preferred_weight_unit);
   const [timeFmt, setTimeFmt] = useState<TimeFormatPref>(profile.preferred_time_format);
   const [lang, setLang] = useState(profile.preferred_language);
@@ -102,18 +121,180 @@ export function SettingsScreen({
     <div className="page">
       {/* Profile Header */}
       <div className="card">
-        <div className="row">
-          <div className="avatar-btn" style={{ width: 52, height: 52, fontSize: 20 }}>
-            {(profile.display_name?.[0] ?? 'D').toUpperCase()}
-          </div>
-          <div>
-            <div className="row">
-              <strong style={{ fontSize: 18 }}>{profile.display_name || 'DailyFit User'}</strong>
-              <span className="pill pill-mint">Local-First</span>
+        <div className="space-between">
+          <div className="row">
+            <div className="avatar-btn" style={{ width: 52, height: 52, fontSize: 20 }}>
+              {(profile.display_name?.[0] ?? 'D').toUpperCase()}
             </div>
-            <p className="muted">Personal Health &amp; Habit Tracker</p>
+            <div>
+              <div className="row">
+                <strong style={{ fontSize: 18 }}>{profile.display_name || 'DailyFit User'}</strong>
+                <span className="pill pill-mint">@{currentUser.username}</span>
+              </div>
+              <p className="muted">
+                {currentUser.email ? `${currentUser.email} • ` : ''}Private Local Account
+              </p>
+            </div>
+          </div>
+          <button className="btn btn-outline btn-sm" onClick={onLogout}>
+            <LogOut size={14} /> Log Out
+          </button>
+        </div>
+      </div>
+
+      {/* Account & Security */}
+      <div className="card">
+        <div className="space-between">
+          <div className="row">
+            <UserCog size={18} color="var(--primary)" />
+            <h2>Account &amp; Security</h2>
           </div>
         </div>
+
+        <div className="grid-2">
+          <button
+            className="btn btn-tonal btn-sm"
+            onClick={() => {
+              setEditingAccount(!editingAccount);
+              setChangingPassword(false);
+              setAccountErr('');
+              setAccountMsg('');
+            }}
+          >
+            <UserCog size={14} /> {editingAccount ? 'Close Edit' : 'Edit Details'}
+          </button>
+          <button
+            className="btn btn-tonal btn-sm"
+            onClick={() => {
+              setChangingPassword(!changingPassword);
+              setEditingAccount(false);
+              setAccountErr('');
+              setAccountMsg('');
+            }}
+          >
+            <KeyRound size={14} /> {changingPassword ? 'Close Password' : 'Change Password'}
+          </button>
+        </div>
+
+        {editingAccount && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="field">
+              <label className="field-label">Username</label>
+              <input
+                className="input"
+                autoCapitalize="none"
+                autoCorrect="off"
+                value={acctUsername}
+                onChange={(e) => setAcctUsername(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">Display Name</label>
+              <input
+                className="input"
+                value={acctDisplayName}
+                onChange={(e) => setAcctDisplayName(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">Email (optional)</label>
+              <input
+                className="input"
+                type="email"
+                placeholder="you@example.com"
+                value={acctEmail}
+                onChange={(e) => setAcctEmail(e.target.value)}
+              />
+            </div>
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                setAccountErr('');
+                setAccountMsg('');
+                try {
+                  await onUpdateAccount({
+                    newUsername: acctUsername,
+                    displayName: acctDisplayName,
+                    email: acctEmail
+                  });
+                  setName(acctDisplayName.trim());
+                  setEditingAccount(false);
+                  setAccountMsg('Account details updated.');
+                } catch (err) {
+                  setAccountErr(err instanceof Error ? err.message : 'Failed to update account.');
+                }
+              }}
+            >
+              Save Account Details
+            </button>
+          </div>
+        )}
+
+        {changingPassword && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="field">
+              <label className="field-label">Current Password</label>
+              <input
+                className="input"
+                type="password"
+                value={curPassword}
+                onChange={(e) => setCurPassword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">New Password</label>
+              <input
+                className="input"
+                type="password"
+                placeholder="At least 6 characters"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label className="field-label">Confirm New Password</label>
+              <input
+                className="input"
+                type="password"
+                value={confirmNewPassword}
+                onChange={(e) => setConfirmNewPassword(e.target.value)}
+              />
+            </div>
+            <button
+              className="btn btn-primary"
+              onClick={async () => {
+                setAccountErr('');
+                setAccountMsg('');
+                if (newPassword !== confirmNewPassword) {
+                  setAccountErr('New passwords do not match.');
+                  return;
+                }
+                try {
+                  await onChangePassword(curPassword, newPassword);
+                  setCurPassword('');
+                  setNewPassword('');
+                  setConfirmNewPassword('');
+                  setChangingPassword(false);
+                  setAccountMsg('Password changed successfully.');
+                } catch (err) {
+                  setAccountErr(err instanceof Error ? err.message : 'Failed to change password.');
+                }
+              }}
+            >
+              Update Password
+            </button>
+          </div>
+        )}
+
+        {accountErr && (
+          <div
+            className="soft-tile"
+            style={{ background: 'var(--danger-soft)', border: '1px solid #5c2626', color: 'var(--danger)', fontSize: 13 }}
+          >
+            {accountErr}
+          </div>
+        )}
+        {accountMsg && <p className="muted" style={{ color: 'var(--primary-text)' }}>{accountMsg}</p>}
       </div>
 
       {/* Biometrics & Goals */}
@@ -294,6 +475,16 @@ export function SettingsScreen({
             </label>
           </div>
         ))}
+        <button
+          className="btn btn-tonal"
+          onClick={async () => {
+            const res = await sendTestNotification();
+            setStatusMsg(res.message);
+          }}
+        >
+          <Bell size={15} /> Send Test Notification (3s)
+        </button>
+        {statusMsg && <p className="muted">{statusMsg}</p>}
       </div>
 
       {/* Data Management */}
@@ -311,7 +502,7 @@ export function SettingsScreen({
         <div className="soft-tile" style={{ background: 'var(--danger-soft)', border: '1px solid #5c2626' }}>
           <strong style={{ color: 'var(--danger)', fontSize: 14 }}>Danger Zone</strong>
           <p className="muted" style={{ marginTop: 4, marginBottom: 8 }}>
-            Permanently erase all habits, meals, workouts, steps, and weight logs from Neon PostgreSQL.
+            Permanently erase all habits, meals, workouts, steps, and weight logs for @{currentUser.username}.
           </p>
           <button className="btn btn-danger-soft" style={{ width: '100%' }} onClick={() => setConfirmDelete(true)}>
             Delete All Data
